@@ -1,0 +1,73 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isSignedIn() { return request.auth != null; }
+    function isOwner(userId) { return isSignedIn() && request.auth.uid == userId; }
+
+    function isValidPublicUser(data) {
+      return data.keys().hasAll(['createdAt']) &&
+             data.keys().size() == 1 &&
+             data.createdAt == request.time;
+    }
+
+    match /users/{userId} {
+      allow get: if true;
+      allow list: if false;
+      allow create: if isOwner(userId) && isValidId(userId) && isValidPublicUser(incoming());
+      allow update, delete: if false;
+
+      match /private/{docId} {
+        function isValidPrivateUserInfoCreate(data) {
+          return data.keys().hasAll(['email', 'favorites', 'createdAt', 'updatedAt']) &&
+                 data.keys().size() == 4 &&
+                 data.email is string && data.email.size() <= 256 &&
+                 data.favorites is list && data.favorites.size() <= 100 &&
+                 data.createdAt == request.time &&
+                 data.updatedAt == request.time;
+        }
+
+        function isValidPrivateUserInfoUpdate(data) {
+          return data.email is string && data.email.size() <= 256 &&
+                 data.favorites is list && data.favorites.size() <= 100 &&
+                 data.updatedAt == request.time;
+        }
+
+        allow get: if isOwner(userId) && docId == 'info';
+        allow list: if false;
+        allow create: if isOwner(userId) && isValidId(userId) && docId == 'info' && isValidPrivateUserInfoCreate(incoming());
+        allow update: if isOwner(userId) && isValidId(userId) && docId == 'info' && isValidPrivateUserInfoUpdate(incoming()) && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['favorites', 'updatedAt']) &&
+          incoming().email == existing().email &&
+          incoming().createdAt == existing().createdAt
+        );
+        allow delete: if false;
+      }
+
+      match /orders/{orderId} {
+        function isValidOrder(data) {
+          return data.keys().hasAll(['items', 'totalPrice', 'status', 'createdAt']) &&
+                 data.keys().size() == 4 &&
+                 data.items is list && data.items.size() > 0 && data.items.size() <= 100 &&
+                 data.totalPrice is number &&
+                 data.status is string && data.status.size() <= 20 &&
+                 data.createdAt == request.time;
+        }
+
+        allow get: if isOwner(userId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(userId) && isValidId(orderId) && isValidOrder(incoming());
+        allow update, delete: if false;
+      }
+    }
+  }
+}

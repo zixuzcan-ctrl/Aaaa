@@ -1,0 +1,90 @@
+{
+  "entities": {
+    "PublicUser": {
+      "title": "PublicUser",
+      "description": "Public user profile information.",
+      "type": "object",
+      "properties": {
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp of creation."
+        }
+      },
+      "required": ["createdAt"]
+    },
+    "PrivateUserInfo": {
+      "title": "PrivateUserInfo",
+      "description": "Private user information including PII and preferences.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "description": "User's email address."
+        },
+        "favorites": {
+          "type": "array",
+          "description": "Array of menu item IDs the user has favorited.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Timestamp"
+        }
+      },
+      "required": ["email", "favorites", "createdAt", "updatedAt"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "A user's past order.",
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "description": "List of cart items in the order.",
+          "items": {
+            "type": "object"
+          }
+        },
+        "totalPrice": {
+          "type": "number",
+          "description": "Total price of the order."
+        },
+        "status": {
+          "type": "string",
+          "description": "Order status (e.g., completed, pending)."
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp"
+        }
+      },
+      "required": ["items", "totalPrice", "status", "createdAt"]
+    }
+  },
+  "firestore": {
+    "users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/PublicUser"
+      },
+      "description": "Root document for a user."
+    },
+    "users/{userId}/private/info": {
+      "schema": {
+        "$ref": "#/entities/PrivateUserInfo"
+      },
+      "description": "Private user data including favorites and email."
+    },
+    "users/{userId}/orders/{orderId}": {
+      "schema": {
+        "$ref": "#/entities/Order"
+      },
+      "description": "A past order for a user."
+    }
+  }
+}
